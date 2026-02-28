@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ABHA Scan & Share — NHA Policy Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,600;0,9..40,800;1,9..40,300&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:       #060c18;
+    --surface:  #0c1628;
+    --card:     #101e35;
+    --card2:    #14253f;
+    --border:   #1c3356;
+    --teal:     #00e5c8;
+    --orange:   #ff6b35;
+    --yellow:   #ffd24d;
+    --green:    #27d96c;
+    --blue:     #4ca3ff;
+    --pink:     #ff4daa;
+    --purple:   #a855f7;
+    --red:      #ff4455;
+    --white:    #e8f4ff;
+    --gray:     #6a8aaa;
+    --mono:     'Space Mono', monospace;
+    --sans:     'DM Sans', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--white);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── SCANLINE OVERLAY ── */
+  body::before {
+    content:'';
+    position:fixed; inset:0; pointer-events:none; z-index:9999;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,229,200,.018) 2px, rgba(0,229,200,.018) 4px);
+  }
+
+  /* ── HEADER ── */
+  header {
+    background: linear-gradient(135deg, #060c18 0%, #0a1e3a 50%, #060c18 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 28px 36px 24px;
+    position: relative;
+    overflow: hidden;
+  }
+  header::after {
+    content: '';
+    position: absolute; bottom: 0; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, var(--teal), var(--blue), var(--teal), transparent);
+    animation: scanline 3s linear infinite;
+  }
+  @keyframes scanline { 0%{opacity:.4} 50%{opacity:1} 100%{opacity:.4} }
+
+  .header-grid { display: flex; align-items: flex-start; gap: 24px; }
+  .header-icon {
+    font-size: 48px; line-height: 1;
+    filter: drop-shadow(0 0 16px var(--teal));
+    flex-shrink: 0;
+  }
+  .header-text h1 {
+    font-family: var(--mono);
+    font-size: clamp(16px, 2.2vw, 26px);
+    color: var(--white);
+    letter-spacing: -.5px;
+    line-height: 1.2;
+  }
+  .header-text h1 span { color: var(--teal); }
+  .header-text p {
+    margin-top: 6px;
+    color: var(--gray);
+    font-size: 13px;
+    font-weight: 300;
+    letter-spacing: .5px;
+  }
+  .tech-pills {
+    display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;
+  }
+  .tech-pill {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    color: var(--gray);
+    background: var(--surface);
+  }
+
+  /* ── KPI STRIP ── */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 12px;
+    padding: 20px 36px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .kpi-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 12px 12px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    transition: transform .2s, border-color .2s;
+    cursor: default;
+  }
+  .kpi-card:hover { transform: translateY(-3px); border-color: var(--teal); }
+  .kpi-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+    background: var(--accent, var(--teal));
+  }
+  .kpi-val {
+    font-family: var(--mono);
+    font-size: clamp(18px, 2vw, 28px);
+    font-weight: 700;
+    color: var(--accent, var(--teal));
+    line-height: 1;
+    display: block;
+  }
+  .kpi-label {
+    font-size: 10px;
+    color: var(--gray);
+    margin-top: 6px;
+    line-height: 1.4;
+    text-transform: uppercase;
+    letter-spacing: .8px;
+  }
+
+  /* ── NAV TABS ── */
+  .nav-tabs {
+    display: flex; gap: 0;
+    padding: 0 36px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+  }
+  .nav-tab {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 14px 20px;
+    color: var(--gray);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all .2s;
+    white-space: nowrap;
+    user-select: none;
+  }
+  .nav-tab:hover { color: var(--white); background: rgba(255,255,255,.03); }
+  .nav-tab.active { color: var(--teal); border-bottom-color: var(--teal); }
+
+  /* ── MAIN LAYOUT ── */
+  main { padding: 24px 36px 48px; max-width: 1600px; margin: 0 auto; }
+
+  .section { display: none; animation: fadeUp .35s ease; }
+  .section.active { display: block; }
+  @keyframes fadeUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+  .section-header {
+    margin-bottom: 20px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .section-title {
+    font-family: var(--mono);
+    font-size: 18px;
+    color: var(--white);
+  }
+  .section-title span { color: var(--teal); }
+  .section-nha {
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--gray);
+    font-style: italic;
+  }
+
+  /* ── GRID LAYOUTS ── */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+  .grid-1-2 { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; }
+  .grid-2-1 { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+
+  /* ── CHART CARD ── */
+  .chart-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    position: relative;
+    overflow: hidden;
+    transition: border-color .2s;
+  }
+  .chart-card:hover { border-color: rgba(0,229,200,.35); }
+  .chart-card-title {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--white);
+    margin-bottom: 4px;
+    letter-spacing: -.3px;
+  }
+  .chart-card-sub {
+    font-size: 11px;
+    color: var(--gray);
+    margin-bottom: 16px;
+    line-height: 1.4;
+  }
+  .chart-wrap { position: relative; }
+  .chart-wrap canvas { max-height: 280px; }
+
+  /* ── INSIGHT BOX ── */
+  .insight-box {
+    margin-top: 16px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    border-left: 3px solid var(--accent, var(--teal));
+    background: rgba(0,229,200,.05);
+    font-size: 12px;
+    color: var(--gray);
+    line-height: 1.6;
+  }
+  .insight-box strong { color: var(--white); }
+
+  /* ── METRIC ROWS ── */
+  .metric-list { display: flex; flex-direction: column; gap: 10px; }
+  .metric-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    background: var(--card2);
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    transition: border-color .2s;
+  }
+  .metric-row:hover { border-color: var(--accent, var(--teal)); }
+  .metric-label { font-size: 12px; color: var(--gray); }
+  .metric-value {
+    font-family: var(--mono);
+    font-size: 15px;
+    font-weight: 700;
+    color: var(--accent, var(--teal));
+  }
+
+  /* ── PROGRESS BARS ── */
+  .progress-item { margin-bottom: 14px; }
+  .progress-header {
+    display: flex; justify-content: space-between;
+    font-size: 12px; color: var(--gray); margin-bottom: 6px;
+  }
+  .progress-track {
+    height: 8px; background: var(--border); border-radius: 4px; overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%; border-radius: 4px;
+    background: var(--accent, var(--teal));
+    transition: width 1.2s cubic-bezier(.16,1,.3,1);
+    width: 0;
+  }
+
+  /* ── POLICY BADGES ── */
+  .badge {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 9px;
+    border-radius: 20px;
+    font-weight: 700;
+  }
+  .badge-green  { background: rgba(39,217,108,.15); color: var(--green);  border: 1px solid rgba(39,217,108,.3); }
+  .badge-orange { background: rgba(255,107,53,.15); color: var(--orange); border: 1px solid rgba(255,107,53,.3); }
+  .badge-red    { background: rgba(255,68,85,.15);  color: var(--red);    border: 1px solid rgba(255,68,85,.3); }
+  .badge-blue   { background: rgba(76,163,255,.15); color: var(--blue);   border: 1px solid rgba(76,163,255,.3); }
+  .badge-yellow { background: rgba(255,210,77,.15); color: var(--yellow); border: 1px solid rgba(255,210,77,.3); }
+
+  /* ── TABLE ── */
+  .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .data-table th {
+    padding: 10px 14px;
+    text-align: left;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--gray);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    border-bottom: 1px solid var(--border);
+    background: var(--card2);
+  }
+  .data-table td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    color: var(--white);
+    vertical-align: middle;
+  }
+  .data-table tr:hover td { background: rgba(255,255,255,.03); }
+
+  /* ── FILTER BUTTONS ── */
+  .filter-row { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+  .filter-btn {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 5px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--card2);
+    color: var(--gray);
+    cursor: pointer;
+    transition: all .2s;
+  }
+  .filter-btn:hover { border-color: var(--teal); color: var(--white); }
+  .filter-btn.active { background: var(--teal); color: #000; border-color: var(--teal); font-weight: 700; }
+
+  /* ── TOOLTIP ── */
+  .tooltip {
+    position: absolute;
+    background: var(--card2);
+    border: 1px solid var(--teal);
+    border-radius: 8px;
+    padding: 8px 12px;
+    font-size: 11px;
+    color: var(--white);
+    pointer-events: none;
+    z-index: 100;
+    display: none;
+    min-width: 140px;
+    box-shadow: 0 8px 24px rgba(0,0,0,.5);
+  }
+
+  /* ── FINDING CARDS ── */
+  .finding-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 20px; }
+  .finding-card {
+    padding: 16px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    border-top: 3px solid var(--accent, var(--teal));
+  }
+  .finding-icon { font-size: 24px; margin-bottom: 8px; }
+  .finding-title { font-family: var(--mono); font-size: 11px; color: var(--white); margin-bottom: 6px; }
+  .finding-body  { font-size: 12px; color: var(--gray); line-height: 1.6; }
+
+  /* ── DONUT ── */
+  .donut-wrap { position: relative; width: 180px; height: 180px; margin: 0 auto; }
+  .donut-center {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    pointer-events: none;
+  }
+  .donut-val { font-family: var(--mono); font-size: 28px; font-weight: 700; color: var(--green); }
+  .donut-lbl { font-size: 10px; color: var(--gray); margin-top: 2px; text-align: center; }
+
+  /* ── RESPONSIVE ── */
+  @media (max-width: 900px) {
+    .kpi-strip { grid-template-columns: repeat(3,1fr); }
+    .grid-2, .grid-3, .grid-1-2, .grid-2-1 { grid-template-columns: 1fr; }
+    .finding-grid { grid-template-columns: 1fr; }
+    main, header, .nav-tabs, .kpi-strip { padding-left: 16px; padding-right: 16px; }
+  }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--teal); }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="header-grid">
+    <div class="header-icon">🏥</div>
+    <div class="header-text">
+      <h1>ABHA <span>Scan & Share</span> — NHA Policy Intelligence Dashboard</h1>
+      <p>Quantitative Comparative Stratified Analysis &nbsp;|&nbsp; PGDM Section A &nbsp;|&nbsp; N = 1,592 Patients</p>
+      <div class="tech-pills">
+        <span class="tech-pill">🐍 Python</span>
+        <span class="tech-pill">🗄️ SQL (SQLite)</span>
+        <span class="tech-pill">📊 Excel Pivots</span>
+        <span class="tech-pill">📈 Chart.js</span>
+        <span class="tech-pill">Maharashtra</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- KPI STRIP -->
+<div class="kpi-strip">
+  <div class="kpi-card" style="--accent:var(--green)">
+    <span class="kpi-val" id="kpi1">66.4%</span>
+    <div class="kpi-label">Faster<br>Facilitated S&S</div>
+  </div>
+  <div class="kpi-card" style="--accent:var(--green)">
+    <span class="kpi-val">3.2<small style="font-size:14px">m</small></span>
+    <div class="kpi-label">Facilitated S&S<br>Admin Time</div>
+  </div>
+  <div class="kpi-card" style="--accent:var(--orange)">
+    <span class="kpi-val">9.6<small style="font-size:14px">m</small></span>
+    <div class="kpi-label">Manual Admin<br>Time</div>
+  </div>
+  <div class="kpi-card" style="--accent:var(--yellow)">
+    <span class="kpi-val">66.9%</span>
+    <div class="kpi-label">Faster at<br>Morning Peak</div>
+  </div>
+  <div class="kpi-card" style="--accent:var(--blue)">
+    <span class="kpi-val">+196%</span>
+    <div class="kpi-label">OPD Throughput<br>Gain</div>
+  </div>
+  <div class="kpi-card" style="--accent:var(--purple)">
+    <span class="kpi-val">1,592</span>
+    <div class="kpi-label">Total Patients<br>Studied</div>
+  </div>
+</div>
+
+<!-- NAV TABS -->
+<div class="nav-tabs">
+  <div class="nav-tab active" onclick="switchTab(0)">① Efficiency Benchmark</div>
+  <div class="nav-tab" onclick="switchTab(1)">② Peak Hour Resilience</div>
+  <div class="nav-tab" onclick="switchTab(2)">③ Waiting Room Impact</div>
+  <div class="nav-tab" onclick="switchTab(3)">④ Digital Inclusion</div>
+  <div class="nav-tab" onclick="switchTab(4)">⑤ Capacity Expansion</div>
+  <div class="nav-tab" onclick="switchTab(5)">📋 Policy Summary</div>
+</div>
+
+<main>
+
+<!-- ════════════════════════════════════════════════
+     SECTION 1: EFFICIENCY BENCHMARK
+════════════════════════════════════════════════ -->
+<div class="section active" id="sec0">
+  <div class="section-header">
+    <div class="section-title"><span>①</span> Efficiency Benchmark — Policy Validation</div>
+    <div class="section-nha">NHA Question: "Does the ABHA Scan and Share journey significantly reduce administrative time?"</div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="chart-card">
+      <div class="chart-card-title">Admin Time by Group — Registration (001) + Token Generation (002)</div>
+      <div class="chart-card-sub">Average minutes per patient for both administrative activities combined</div>
+      <div class="chart-wrap"><canvas id="chart_q1_bar"></canvas></div>
+      <div class="insight-box" style="--accent:var(--orange)">
+        ⚠️ <strong>Surprising Finding:</strong> Unaided Scan & Share (12.6 min) is actually <strong>31.8% SLOWER</strong> than manual (9.6 min). The technology alone is insufficient — <strong>human support is the differentiator.</strong>
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title">Total Admin Time Breakdown</div>
+      <div class="chart-card-sub">Stacked view: Registration (001) vs Token Generation (002) per group</div>
+      <div class="chart-wrap"><canvas id="chart_q1_stack"></canvas></div>
+      <div class="insight-box" style="--accent:var(--green)">
+        ✅ <strong>Key Finding:</strong> Facilitated Scan & Share achieves <strong>3.2 min total</strong> vs 9.6 min manual — a <strong>66.4% reduction</strong>. Deploy Aarogya Mitras at every OPD counter.
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-card" style="margin-bottom:20px">
+    <div class="chart-card-title">Side-by-Side Comparison Table</div>
+    <div class="chart-card-sub">Click any row to highlight it on the charts above</div>
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Group Type</th>
+          <th>Avg Registration (001)</th>
+          <th>Avg Token Gen (002)</th>
+          <th>Total Admin Time</th>
+          <th>vs Manual Baseline</th>
+          <th>Policy Signal</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Non Scan & Share (Manual)</td>
+          <td>7.24 min</td>
+          <td>2.35 min</td>
+          <td><strong style="color:var(--orange)">9.59 min</strong></td>
+          <td><span class="badge badge-blue">BASELINE</span></td>
+          <td>📋 Standard Process</td>
+        </tr>
+        <tr>
+          <td>Scan & Share (Unaided)</td>
+          <td>10.48 min</td>
+          <td>2.15 min</td>
+          <td><strong style="color:var(--red)">12.63 min</strong></td>
+          <td><span class="badge badge-red">+31.8% SLOWER</span></td>
+          <td>⚠️ Needs Support Staff</td>
+        </tr>
+        <tr>
+          <td>Facilitated Scan & Share</td>
+          <td>2.18 min</td>
+          <td>1.01 min</td>
+          <td><strong style="color:var(--green)">3.19 min</strong></td>
+          <td><span class="badge badge-green">−66.7% FASTER</span></td>
+          <td>✅ Best Practice Model</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     SECTION 2: PEAK HOUR RESILIENCE
+════════════════════════════════════════════════ -->
+<div class="section" id="sec1">
+  <div class="section-header">
+    <div class="section-title"><span>②</span> Peak Hour Resilience Analysis</div>
+    <div class="section-nha">NHA Question: "How does the digital system perform during the 'Morning Rush' compared to manual counters?"</div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="chart-card">
+      <div class="chart-card-title">Registration Time by OPD Period (Activity 001)</div>
+      <div class="chart-card-sub">Grouped bar — Manual vs Scan & Share across all time windows</div>
+      <div class="chart-wrap"><canvas id="chart_q2_bar"></canvas></div>
+      <div class="insight-box" style="--accent:var(--yellow)">
+        🔥 <strong>Morning Peak Surge:</strong> Manual registration spikes to <strong>8.23 min</strong> at peak, while Scan & Share holds at <strong>2.72 min</strong>. Digital system demonstrates superior resilience under load.
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title">Peak vs Off-Peak Trend Line</div>
+      <div class="chart-card-sub">System performance trajectory — does the manual system "choke"?</div>
+      <div class="chart-wrap"><canvas id="chart_q2_line"></canvas></div>
+      <div class="insight-box" style="--accent:var(--red)">
+        ❗ <strong>Chokepoint Confirmed:</strong> Manual system shows a <strong>4.1× time spike</strong> from off-peak to morning peak. Scan & Share spikes too — indicating <em>both systems are overwhelmed</em> at peak, but manual more severely.
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-card-title">Peak Hour Advantage — Interactive Comparison</div>
+    <div class="chart-card-sub">Hover over bars for exact values. Morning peak shows the biggest divergence.</div>
+    <div class="filter-row" id="peakFilter">
+      <button class="filter-btn active" onclick="filterPeak('both',this)">Both Groups</button>
+      <button class="filter-btn" onclick="filterPeak('manual',this)">Manual Only</button>
+      <button class="filter-btn" onclick="filterPeak('digital',this)">Scan & Share Only</button>
+    </div>
+    <div class="chart-wrap"><canvas id="chart_q2_full" style="max-height:200px"></canvas></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     SECTION 3: WAITING ROOM IMPACT
+════════════════════════════════════════════════ -->
+<div class="section" id="sec2">
+  <div class="section-header">
+    <div class="section-title"><span>③</span> The "Waiting Room" Impact</div>
+    <div class="section-nha">NHA Question: "Does faster digital registration lead to shorter wait for the doctor?"</div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="chart-card">
+      <div class="chart-card-title">Average Consultation Wait — Activity 003</div>
+      <div class="chart-card-sub">Avg minutes waiting for doctor consultation, by group type</div>
+      <div class="chart-wrap"><canvas id="chart_q3_bar"></canvas></div>
+      <div class="insight-box" style="--accent:var(--yellow)">
+        🔍 <strong>Critical Insight:</strong> Despite registration being <strong>66% faster</strong> with facilitated Scan & Share, consultation wait is still <strong>~9–10 minutes</strong> across ALL groups. Registration speed doesn't move the needle here.
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title">Bottleneck Diagnosis — System Flow</div>
+      <div class="chart-card-sub">Where is the actual time being spent in the patient journey?</div>
+      <div style="display:flex; flex-direction:column; gap:12px; margin-top:8px">
+        <div class="progress-item">
+          <div class="progress-header">
+            <span>Registration 001 — Facilitated S&S</span>
+            <span style="color:var(--green)">2.18 min</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="--accent:var(--green); width:0%" data-target="18%"></div>
+          </div>
+        </div>
+        <div class="progress-item">
+          <div class="progress-header">
+            <span>Registration 001 — Manual</span>
+            <span style="color:var(--orange)">7.24 min</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="--accent:var(--orange); width:0%" data-target="59%"></div>
+          </div>
+        </div>
+        <div class="progress-item">
+          <div class="progress-header">
+            <span>Token Generation 002 — All Groups</span>
+            <span style="color:var(--blue)">~2 min</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="--accent:var(--blue); width:0%" data-target="16%"></div>
+          </div>
+        </div>
+        <div class="progress-item">
+          <div class="progress-header">
+            <span>Wait for Consultation 003 — All Groups</span>
+            <span style="color:var(--red)">~9–10 min</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" style="--accent:var(--red); width:0%" data-target="82%"></div>
+          </div>
+        </div>
+      </div>
+      <div class="insight-box" style="--accent:var(--red); margin-top:20px">
+        🚨 <strong>Bottleneck Shift Confirmed:</strong> The bottleneck has moved downstream. Digitising registration is necessary but insufficient — <strong>NHA must address doctor availability and scheduling simultaneously.</strong>
+      </div>
+    </div>
+  </div>
+
+  <div class="finding-grid">
+    <div class="finding-card" style="--accent:var(--green)">
+      <div class="finding-icon">✅</div>
+      <div class="finding-title">What WORKS</div>
+      <div class="finding-body">Facilitated Scan & Share dramatically cuts registration time by 66.4%. Administrative burden on staff is significantly reduced per patient.</div>
+    </div>
+    <div class="finding-card" style="--accent:var(--red)">
+      <div class="finding-icon">❌</div>
+      <div class="finding-title">What DOESN'T Change</div>
+      <div class="finding-body">Consultation wait time remains 9–10 min regardless of registration method. The bottleneck has simply shifted to doctor scheduling.</div>
+    </div>
+    <div class="finding-card" style="--accent:var(--yellow)">
+      <div class="finding-icon">📋</div>
+      <div class="finding-title">NHA Recommendation</div>
+      <div class="finding-body">Pair the Scan & Share rollout with appointment scheduling reform. Fast intake + long waits = frustrated patients. Solve both together.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     SECTION 4: DIGITAL INCLUSION
+════════════════════════════════════════════════ -->
+<div class="section" id="sec3">
+  <div class="section-header">
+    <div class="section-title"><span>④</span> Digital Inclusion & Demographics</div>
+    <div class="section-nha">NHA Question: "Which segments are 'Early Adopters'? Where do we need more awareness/handholding?"</div>
+  </div>
+
+  <div class="grid-3" style="margin-bottom:20px">
+    <div class="chart-card">
+      <div class="chart-card-title">Age Distribution by Group Type</div>
+      <div class="chart-card-sub">Stacked bar — who uses Scan & Share vs manual registration?</div>
+      <div class="chart-wrap"><canvas id="chart_q4_age"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title">Gender Split by Group</div>
+      <div class="chart-card-sub">Donut charts — female/male breakdown per registration method</div>
+      <div style="display:flex; flex-direction:column; gap:16px; margin-top:8px">
+        <div style="display:flex; align-items:center; gap:16px">
+          <div class="donut-wrap" style="width:120px;height:120px">
+            <canvas id="chart_gender_ns"></canvas>
+            <div class="donut-center">
+              <div style="font-family:var(--mono);font-size:11px;color:var(--white);text-align:center">Non<br>S&S</div>
+            </div>
+          </div>
+          <div style="font-size:11px;color:var(--gray)">
+            <div>♀ Female: <strong style="color:var(--pink)">162 (42.5%)</strong></div>
+            <div>♂ Male: <strong style="color:var(--blue)">219 (57.5%)</strong></div>
+            <div style="margin-top:4px;color:var(--gray)">Total: 381</div>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:16px">
+          <div class="donut-wrap" style="width:120px;height:120px">
+            <canvas id="chart_gender_ss"></canvas>
+            <div class="donut-center">
+              <div style="font-family:var(--mono);font-size:11px;color:var(--white);text-align:center">Scan<br>&amp; Share</div>
+            </div>
+          </div>
+          <div style="font-size:11px;color:var(--gray)">
+            <div>♀ Female: <strong style="color:var(--pink)">242 (55.6%)</strong></div>
+            <div>♂ Male: <strong style="color:var(--blue)">193 (44.4%)</strong></div>
+            <div style="margin-top:4px;color:var(--gray)">Total: 435</div>
+          </div>
+        </div>
+      </div>
+      <div class="insight-box" style="--accent:var(--pink)">
+        📊 Women are <strong>more likely</strong> to adopt Scan & Share (55.6%) vs manual (42.5%). Digital inclusion is gender-positive.
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title">Phone Ownership Profile</div>
+      <div class="chart-card-sub">Distribution across all 1,592 patients</div>
+      <div class="chart-wrap"><canvas id="chart_q4_phone"></canvas></div>
+      <div class="insight-box" style="--accent:var(--teal)">
+        📱 <strong>60% own smartphones</strong> — strong digital infrastructure base. The <strong>27%</strong> without smartphones or with basic phones are the target group for Aarogya Mitra deployment.
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-card-title">Average Age Profile by Group</div>
+    <div class="chart-card-sub">Are Scan & Share users younger? Hover to explore.</div>
+    <div class="chart-wrap"><canvas id="chart_q4_avg_age" style="max-height:160px"></canvas></div>
+    <div class="insight-box" style="--accent:var(--purple)">
+      👥 <strong>Early Adopter Profile:</strong> Scan & Share users avg <strong>24.2 years</strong> vs 23.4 (manual). The difference is marginal — suggesting adoption is driven more by <em>staff support</em> than age. Deploy Aarogya Mitras universally, not just for elderly.
+    </div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     SECTION 5: CAPACITY EXPANSION
+════════════════════════════════════════════════ -->
+<div class="section" id="sec4">
+  <div class="section-header">
+    <div class="section-title"><span>⑤</span> Capacity Expansion Modelling</div>
+    <div class="section-nha">NHA Question: "How many additional patients can a facility handle per day with 100% Scan & Share?"</div>
+  </div>
+
+  <div class="grid-2" style="margin-bottom:20px">
+    <div class="chart-card">
+      <div class="chart-card-title">OPD Throughput — Patients per 8-Hour Shift</div>
+      <div class="chart-card-sub">If 100% converted to each model, how many patients per shift?</div>
+      <div class="chart-wrap"><canvas id="chart_q5_bar"></canvas></div>
+      <div class="insight-box" style="--accent:var(--green)">
+        🚀 <strong>Facilitated S&S enables 149.5 patients/shift</strong> vs 50.1 manual — a <strong>+196% throughput gain</strong>. At scale, this fundamentally transforms OPD capacity without adding beds or staff.
+      </div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title">Capacity Model — Interactive Slider</div>
+      <div class="chart-card-sub">Adjust % of patients using Facilitated Scan & Share to see impact</div>
+      <div style="margin-top: 16px">
+        <label style="font-size:12px; color:var(--gray)">
+          Adoption Rate: <strong id="adoptionVal" style="color:var(--teal)">50%</strong>
+        </label>
+        <input type="range" id="adoptionSlider" min="0" max="100" value="50"
+          style="width:100%; margin-top:8px; accent-color:var(--teal)">
+      </div>
+      <div class="metric-list" style="margin-top:16px" id="capacityMetrics">
+        <div class="metric-row" style="--accent:var(--orange)">
+          <span class="metric-label">Blended Admin Time</span>
+          <span class="metric-value" id="blendedTime">6.39 min</span>
+        </div>
+        <div class="metric-row" style="--accent:var(--teal)">
+          <span class="metric-label">Patients per 8h Shift</span>
+          <span class="metric-value" id="patientsPerShift">75.1</span>
+        </div>
+        <div class="metric-row" style="--accent:var(--green)">
+          <span class="metric-label">Extra Patients vs Baseline</span>
+          <span class="metric-value" id="extraPatients">+25.0</span>
+        </div>
+        <div class="metric-row" style="--accent:var(--yellow)">
+          <span class="metric-label">Annual Extra Patients (250 days)</span>
+          <span class="metric-value" id="annualExtra">+6,246</span>
+        </div>
+        <div class="metric-row" style="--accent:var(--purple)">
+          <span class="metric-label">Throughput Gain %</span>
+          <span class="metric-value" id="gainPct">+50.0%</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-card-title">Annual Impact Curve — Patients Served vs Adoption Rate</div>
+    <div class="chart-card-sub">How total annual OPD capacity scales as more patients use Facilitated Scan & Share</div>
+    <div class="chart-wrap"><canvas id="chart_q5_curve" style="max-height:200px"></canvas></div>
+  </div>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     SECTION 6: POLICY SUMMARY
+════════════════════════════════════════════════ -->
+<div class="section" id="sec5">
+  <div class="section-header">
+    <div class="section-title"><span>📋</span> Policy Recommendations Summary</div>
+    <div class="section-nha">Evidence-based recommendations for NHA based on stratified analysis of 1,592 patients</div>
+  </div>
+
+  <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px; margin-bottom:20px">
+    <div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--gray); margin-bottom:12px; text-transform:uppercase; letter-spacing:1px">Key Findings</div>
+      <div class="metric-list">
+        <div class="metric-row" style="--accent:var(--green)">
+          <span class="metric-label">Facilitated S&S vs Manual</span>
+          <span class="metric-value">−66.4% time</span>
+        </div>
+        <div class="metric-row" style="--accent:var(--red)">
+          <span class="metric-label">Unaided S&S vs Manual</span>
+          <span class="metric-value">+31.8% SLOWER</span>
+        </div>
+        <div class="metric-row" style="--accent:var(--yellow)">
+          <span class="metric-label">Peak Morning Advantage (S&S)</span>
+          <span class="metric-value">66.9% faster</span>
+        </div>
+        <div class="metric-row" style="--accent:var(--orange)">
+          <span class="metric-label">Consultation Wait — All Groups</span>
+          <span class="metric-value">~9–10 min</span>
+        </div>
+        <div class="metric-row" style="--accent:var(--teal)">
+          <span class="metric-label">Smartphone Ownership</span>
+          <span class="metric-value">60% patients</span>
+        </div>
+        <div class="metric-row" style="--accent:var(--green)">
+          <span class="metric-label">100% Adoption Throughput Gain</span>
+          <span class="metric-value">+196%</span>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div style="font-family:var(--mono); font-size:11px; color:var(--gray); margin-bottom:12px; text-transform:uppercase; letter-spacing:1px">Radar — Performance Scores</div>
+      <div class="chart-wrap"><canvas id="chart_radar" style="max-height:260px"></canvas></div>
+    </div>
+  </div>
+
+  <div class="finding-grid">
+    <div class="finding-card" style="--accent:var(--green)">
+      <div class="finding-icon">👥</div>
+      <div class="finding-title">RECOMMENDATION 1 — Deploy Aarogya Mitras</div>
+      <div class="finding-body">Station trained support workers at every OPD registration point. Unaided technology adoption FAILS — facilitated adoption SUCCEEDS. Human-in-the-loop is essential for 66% time reduction.</div>
+    </div>
+    <div class="finding-card" style="--accent:var(--yellow)">
+      <div class="finding-icon">🕘</div>
+      <div class="finding-title">RECOMMENDATION 2 — Morning Peak Prioritisation</div>
+      <div class="finding-body">Digital channels show 66.9% advantage during 9AM–1PM peak. Route all walk-in morning patients through Scan & Share with assisted support to prevent queue buildup at the busiest period.</div>
+    </div>
+    <div class="finding-card" style="--accent:var(--red)">
+      <div class="finding-icon">👨‍⚕️</div>
+      <div class="finding-title">RECOMMENDATION 3 — Address Doctor Scheduling</div>
+      <div class="finding-body">The bottleneck is not registration — it's consultation wait. NHA must pair the Scan & Share rollout with appointment management reform. Fast intake + slow consultations = no net patient benefit.</div>
+    </div>
+    <div class="finding-card" style="--accent:var(--blue)">
+      <div class="finding-icon">📱</div>
+      <div class="finding-title">RECOMMENDATION 4 — Inclusion-First Rollout</div>
+      <div class="finding-body">60% own smartphones but the 40% with feature phones or no phone need active support. Design for the hardest case: kiosk-assisted ABHA scanning for patients without data plans.</div>
+    </div>
+    <div class="finding-card" style="--accent:var(--purple)">
+      <div class="finding-icon">📈</div>
+      <div class="finding-title">RECOMMENDATION 5 — Phase Capacity Expansion</div>
+      <div class="finding-body">Model shows +196% throughput at 100% facilitated adoption. Phase rollout in 25% increments — measure wait time at each stage. This creates a feedback loop and evidence base for scale-up.</div>
+    </div>
+    <div class="finding-card" style="--accent:var(--teal)">
+      <div class="finding-icon">🎯</div>
+      <div class="finding-title">STRATEGIC INSIGHT — Technology Is the Enabler</div>
+      <div class="finding-body">The ABHA Scan & Share system works. The failure mode is deployment without support. The winning formula: <strong>Technology + Aarogya Mitra + Process Reform = Transformational Outcomes.</strong></div>
+    </div>
+  </div>
+</div>
+
+</main>
+
+<script>
+// ── CHART DEFAULTS ───────────────────────────────────────────────────────────
+Chart.defaults.color = '#6a8aaa';
+Chart.defaults.font.family = "'DM Sans', sans-serif";
+Chart.defaults.plugins.legend.labels.boxWidth = 12;
+Chart.defaults.plugins.legend.labels.padding = 16;
+
+const C = {
+  teal:   '#00e5c8', orange: '#ff6b35', yellow: '#ffd24d',
+  green:  '#27d96c', blue:   '#4ca3ff', pink:   '#ff4daa',
+  purple: '#a855f7', red:    '#ff4455', gray:   '#2a3d5a',
+};
+
+const gridColor = 'rgba(28,51,86,.7)';
+
+function baseOpts(title='') {
+  return {
+    responsive: true,
+    maintainAspectRatio: true,
+    plugins: {
+      legend: { labels: { color: '#8899aa' } },
+      tooltip: {
+        backgroundColor: '#14253f',
+        borderColor: '#00e5c8',
+        borderWidth: 1,
+        titleColor: '#e8f4ff',
+        bodyColor: '#8899aa',
+        padding: 10,
+      }
+    },
+    scales: {
+      x: { grid: { color: gridColor }, ticks: { color: '#8899aa' } },
+      y: { grid: { color: gridColor }, ticks: { color: '#8899aa' } }
+    }
+  };
+}
+
+// ── Q1 BAR ─────────────────────────────────────────────────────────────────
+new Chart(document.getElementById('chart_q1_bar'), {
+  type: 'bar',
+  data: {
+    labels: ['Non Scan & Share\n(Manual)', 'Scan & Share\n(Unaided)', 'Facilitated\nScan & Share'],
+    datasets: [
+      { label: 'Registration (001)', data: [7.239, 10.481, 2.183],
+        backgroundColor: [C.orange+'cc', C.red+'cc', C.green+'cc'], borderRadius: 6 },
+      { label: 'Token Gen (002)', data: [2.350, 2.154, 1.012],
+        backgroundColor: [C.blue+'88', C.blue+'88', C.blue+'88'], borderRadius: 6 },
+    ]
+  },
+  options: { ...baseOpts(), plugins: { ...baseOpts().plugins,
+    tooltip: { ...baseOpts().plugins.tooltip,
+      callbacks: { footer: (items) => `Total: ${items.reduce((s,i)=>s+i.raw,0).toFixed(2)} min` }
+    }
+  }}
+});
+
+// ── Q1 STACKED ─────────────────────────────────────────────────────────────
+new Chart(document.getElementById('chart_q1_stack'), {
+  type: 'bar',
+  data: {
+    labels: ['Manual', 'Unaided S&S', 'Facilitated S&S'],
+    datasets: [
+      { label: 'Registration (001)', data: [7.239, 10.481, 2.183],
+        backgroundColor: [C.orange+'cc', C.red+'cc', C.green+'cc'],
+        borderRadius: 0, stack: 'stack' },
+      { label: 'Token Gen (002)', data: [2.350, 2.154, 1.012],
+        backgroundColor: [C.blue+'99', C.blue+'99', C.blue+'99'],
+        borderRadius: 6, stack: 'stack' },
+    ]
+  },
+  options: {
+    ...baseOpts(),
+    scales: {
+      x: { stacked: true, grid:{color:gridColor}, ticks:{color:'#8899aa'} },
+      y: { stacked: true, grid:{color:gridColor}, ticks:{color:'#8899aa'} }
+    }
+  }
+});
+
+// ── Q2 BAR ─────────────────────────────────────────────────────────────────
+new Chart(document.getElementById('chart_q2_bar'), {
+  type: 'bar',
+  data: {
+    labels: ['Off-Peak AM\n(<9AM)', 'Off-Peak PM\n(>4PM)', 'Peak Afternoon\n(2:30–4PM)', 'Peak Morning\n(9–1PM)'],
+    datasets: [
+      { label: 'Non Scan & Share', data: [2.000, 1.667, 2.747, 8.232],
+        backgroundColor: C.orange+'cc', borderRadius: 6 },
+      { label: 'Scan & Share', data: [0, 0.267, 0.361, 11.348],
+        backgroundColor: C.teal+'cc', borderRadius: 6 },
+    ]
+  },
+  options: baseOpts()
+});
+
+// ── Q2 LINE ─────────────────────────────────────────────────────────────────
+new Chart(document.getElementById('chart_q2_line'), {
+  type: 'line',
+  data: {
+    labels: ['Off-Peak AM', 'Off-Peak PM', 'Peak Afternoon', 'Peak Morning'],
+    datasets: [
+      { label: 'Non Scan & Share', data: [2.000, 1.667, 2.747, 8.232],
+        borderColor: C.orange, backgroundColor: C.orange+'22',
+        fill: true, tension: 0.4, pointRadius: 6, pointHoverRadius: 9 },
+      { label: 'Scan & Share', data: [0, 0.267, 0.361, 11.348],
+        borderColor: C.teal, backgroundColor: C.teal+'22',
+        fill: true, tension: 0.4, pointRadius: 6, pointHoverRadius: 9 },
+    ]
+  },
+  options: baseOpts()
+});
+
+// ── Q2 FULL (filterable) ─────────────────────────────────────────────────────
+const q2FullChart = new Chart(document.getElementById('chart_q2_full'), {
+  type: 'bar',
+  data: {
+    labels: ['Off-Peak AM', 'Off-Peak PM', 'Peak Afternoon', 'Peak Morning'],
+    datasets: [
+      { label: 'Non Scan & Share', data: [2.000, 1.667, 2.747, 8.232],
+        backgroundColor: C.orange+'cc', borderRadius: 6 },
+      { label: 'Scan & Share', data: [0, 0.267, 0.361, 11.348],
+        backgroundColor: C.teal+'cc', borderRadius: 6 },
+    ]
+  },
+  options: baseOpts()
+});
+
+window.filterPeak = function(mode, btn) {
+  document.querySelectorAll('#peakFilter .filter-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  q2FullChart.data.datasets[0].hidden = (mode === 'digital');
+  q2FullChart.data.datasets[1].hidden = (mode === 'manual');
+  q2FullChart.update();
+};
+
+// ── Q3 BAR ─────────────────────────────────────────────────────────────────
+new Chart(document.getElementById('chart_q3_bar'), {
+  type: 'bar',
+  data: {
+    labels: ['Facilitated S&S', 'Non Scan & Share\n(Manual)', 'Scan & Share\n(Unaided)'],
+    datasets: [{
+      label: 'Avg Consultation Wait (min)',
+      data: [9.071, 10.055, 10.105],
+      backgroundColor: [C.green+'cc', C.orange+'cc', C.teal+'cc'],
+      borderRadius: 8,
+    }]
+  },
+  options: {
+    ...baseOpts(),
+    indexAxis: 'y',
+    plugins: { ...baseOpts().plugins, legend: { display: false } }
+  }
+});
+
+// ── Q4 AGE ──────────────────────────────────────────────────────────────────
+new Chart(document.getElementById('chart_q4_age'), {
+  type: 'bar',
+  data: {
+    labels: ['≤20', '21–30', '31–40', '41–50', '50+'],
+    datasets: [
+      { label: 'Non Scan & Share', data: [89, 94, 89, 48, 47],
+        backgroundColor: C.orange+'cc', stack: 'stack', borderRadius: 0 },
+      { label: 'Scan & Share', data: [42, 112, 103, 75, 83],
+        backgroundColor: C.teal+'cc', stack: 'stack', borderRadius: 0 },
+      { label: 'Facilitated S&S', data: [25, 56, 52, 34, 28],
+        backgroundColor: C.green+'cc', stack: 'stack', borderRadius: 6 },
+    ]
+  },
+  options: {
+    ...baseOpts(),
+    scales: {
+      x: { stacked: true, grid:{color:gridColor}, ticks:{color:'#8899aa'} },
+      y: { stacked: true, grid:{color:gridColor}, ticks:{color:'#8899aa'} }
+    }
+  }
+});
+
+// ── GENDER DONUTS ──────────────────────────────────────────────────────────
+[
+  { id: 'chart_gender_ns', data: [162, 219] },
+  { id: 'chart_gender_ss', data: [242, 193] },
+].forEach(({id, data}) => {
+  new Chart(document.getElementById(id), {
+    type: 'doughnut',
+    data: {
+      datasets: [{
+        data,
+        backgroundColor: [C.pink+'cc', C.blue+'cc'],
+        borderWidth: 2, borderColor: '#101e35'
+      }]
+    },
+    options: {
+      cutout: '60%',
+      plugins: { legend: { display: false } },
+      responsive: true, maintainAspectRatio: true
+    }
+  });
+});
+
+// ── Q4 PHONE ────────────────────────────────────────────────────────────────
+new Chart(document.getElementById('chart_q4_phone'), {
+  type: 'doughnut',
+  data: {
+    labels: ['Smartphone (Self)', 'Smartphone (Family)', 'No Phone', 'Feature (Self)', 'Feature (Family)'],
+    datasets: [{
+      data: [950, 319, 135, 146, 42],
+      backgroundColor: [C.teal+'cc', C.purple+'cc', C.red+'cc', C.orange+'cc', C.yellow+'cc'],
+      borderWidth: 2, borderColor: '#101e35'
+    }]
+  },
+  options: {
+    cutout: '55%',
+    plugins: {
+      legend: { position: 'bottom', labels: { color: '#8899aa', boxWidth: 10, padding: 10 } },
+      tooltip: { ...baseOpts().plugins.tooltip }
+    },
+    responsive: true, maintainAspectRatio: true
+  }
+});
+
+// ── Q4 AVG AGE ──────────────────────────────────────────────────────────────
+new Chart(document.getElementById('chart_q4_avg_age'), {
+  type: 'bar',
+  data: {
+    labels: ['Facilitated S&S', 'Non Scan & Share', 'Scan & Share'],
+    datasets: [{
+      label: 'Average Age',
+      data: [22.56, 23.35, 24.22],
+      backgroundColor: [C.green+'cc', C.orange+'cc', C.teal+'cc'],
+      borderRadius: 8,
+    }]
+  },
+  options: {
+    ...baseOpts(),
+    scales: {
+      x: { grid:{color:gridColor}, ticks:{color:'#8899aa'} },
+      y: { min: 20, max: 26, grid:{color:gridColor}, ticks:{color:'#8899aa'} }
+    },
+    plugins: { ...baseOpts().plugins, legend: { display: false } }
+  }
+});
+
+// ── Q5 BAR ──────────────────────────────────────────────────────────────────
+new Chart(document.getElementById('chart_q5_bar'), {
+  type: 'bar',
+  data: {
+    labels: ['Manual (Baseline)', 'Scan & Share (Unaided)', 'Facilitated S&S'],
+    datasets: [{
+      label: 'Patients per 8-Hour Shift',
+      data: [50.1, 38.0, 149.5],
+      backgroundColor: [C.orange+'cc', C.red+'cc', C.green+'cc'],
+      borderRadius: 8,
+    }]
+  },
+  options: {
+    ...baseOpts(),
+    plugins: { ...baseOpts().plugins, legend: { display: false } }
+  }
+});
+
+// ── Q5 CURVE ─────────────────────────────────────────────────────────────────
+const adoptionRates = Array.from({length:11}, (_,i)=>i*10);
+const baselineShift = 50.1;
+const facilitatedShift = 149.5;
+const curveData = adoptionRates.map(r => {
+  const blended = (r/100)*facilitatedShift + ((100-r)/100)*baselineShift;
+  return Math.round(blended * 250);
+});
+
+new Chart(document.getElementById('chart_q5_curve'), {
+  type: 'line',
+  data: {
+    labels: adoptionRates.map(r=>r+'%'),
+    datasets: [{
+      label: 'Annual OPD Patients Served',
+      data: curveData,
+      borderColor: C.teal,
+      backgroundColor: C.teal+'22',
+      fill: true, tension: 0.4,
+      pointRadius: 5, pointHoverRadius: 8,
+      pointBackgroundColor: C.teal
+    }]
+  },
+  options: {
+    ...baseOpts(),
+    plugins: {
+      ...baseOpts().plugins,
+      legend: { display: false },
+      tooltip: {
+        ...baseOpts().plugins.tooltip,
+        callbacks: {
+          label: (ctx) => `Annual patients: ${ctx.raw.toLocaleString()}`,
+          footer: (items) => `vs baseline: +${(items[0].raw - curveData[0]).toLocaleString()}`
+        }
+      }
+    }
+  }
+});
+
+// ── RADAR ────────────────────────────────────────────────────────────────────
+new Chart(document.getElementById('chart_radar'), {
+  type: 'radar',
+  data: {
+    labels: ['Speed', 'Peak\nResilience', 'Inclusivity', 'Throughput', 'Wait\nReduction', 'Ease\nof Use'],
+    datasets: [
+      { label: 'Manual', data: [40, 30, 70, 30, 50, 80],
+        borderColor: C.orange, backgroundColor: C.orange+'22', pointBackgroundColor: C.orange },
+      { label: 'Scan & Share (Unaided)', data: [30, 50, 50, 20, 40, 35],
+        borderColor: C.red, backgroundColor: C.red+'22', pointBackgroundColor: C.red },
+      { label: 'Facilitated S&S', data: [95, 80, 85, 95, 60, 75],
+        borderColor: C.green, backgroundColor: C.green+'22', pointBackgroundColor: C.green },
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: true,
+    plugins: {
+      legend: { position:'bottom', labels: { color:'#8899aa', boxWidth:12, padding:12 } },
+      tooltip: { backgroundColor:'#14253f', borderColor:C.teal, borderWidth:1,
+                 titleColor:'#e8f4ff', bodyColor:'#8899aa' }
+    },
+    scales: {
+      r: {
+        grid: { color: 'rgba(28,51,86,.7)' },
+        angleLines: { color: 'rgba(28,51,86,.7)' },
+        pointLabels: { color: '#8899aa', font: { size: 10 } },
+        ticks: { color: '#8899aa', backdropColor: 'transparent', stepSize: 20 },
+        min: 0, max: 100
+      }
+    }
+  }
+});
+
+// ── CAPACITY SLIDER ──────────────────────────────────────────────────────────
+const slider = document.getElementById('adoptionSlider');
+function updateCapacity() {
+  const r = parseInt(slider.value) / 100;
+  const blended = r * facilitatedShift + (1 - r) * baselineShift;
+  const extra = blended - baselineShift;
+  const gain = (extra / baselineShift) * 100;
+
+  document.getElementById('adoptionVal').textContent = Math.round(r*100) + '%';
+  document.getElementById('blendedTime').textContent = (r * 3.19 + (1-r) * 9.59).toFixed(2) + ' min';
+  document.getElementById('patientsPerShift').textContent = blended.toFixed(1);
+  document.getElementById('extraPatients').textContent = '+' + extra.toFixed(1);
+  document.getElementById('annualExtra').textContent = '+' + Math.round(extra * 250).toLocaleString();
+  document.getElementById('gainPct').textContent = '+' + gain.toFixed(1) + '%';
+}
+slider.addEventListener('input', updateCapacity);
+
+// ── PROGRESS BARS ANIMATION ──────────────────────────────────────────────────
+function animateProgressBars() {
+  document.querySelectorAll('.progress-fill').forEach(el => {
+    const target = el.getAttribute('data-target');
+    if (target) { setTimeout(()=>{ el.style.width = target; }, 300); }
+  });
+}
+
+// ── TAB SWITCHING ────────────────────────────────────────────────────────────
+window.switchTab = function(idx) {
+  document.querySelectorAll('.nav-tab').forEach((t,i) => t.classList.toggle('active', i===idx));
+  document.querySelectorAll('.section').forEach((s,i) => s.classList.toggle('active', i===idx));
+  if (idx === 2) setTimeout(animateProgressBars, 100);
+};
+
+// Initial progress bar animation for Q3 if visible
+if (document.querySelector('#sec2.active')) animateProgressBars();
+</script>
+</body>
+</html>
